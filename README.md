@@ -1,41 +1,82 @@
-# google-keep-convert
+# Google Keep to Markdown Converter (`keep2nc`)
 
-![Build status](https://github.com/francois-ferrandis/google-keep-convert/workflows/tests/badge.svg)
+A high‑fidelity Python tool that batch‑converts Google Keep Takeout HTML files into clean, portable Markdown notes with properly extracted and locally re‑linked media.
 
-Convert your Google Keep notes from a Google Takeout archive.
+## Why this script exists
 
-## Import Google Keep Archive within Joplin
+Google Keep exports notes as HTML, but Pandoc’s HTML reader struggles with them. Direct conversion (`-f html -t gfm`) often results in:
 
-This script:
+- flattened or broken nested lists
 
-- creates a new notebook called "Google Keep Import #{Time.now}"
-- imports **title**, **body** and **timestamp** (Google keep only has "updated_at" data)
-- Converts "list type" notes to Markdown with a list of checked/unchecked items
-- ensures that there is a note title by defaulting to the body's first line, truncated
+- missing inline formatting
 
-```sh
-ruby import_keep_notes_into_joplin.rb --input-dir path/to/takeout_json_files --joplin-token $joplin-web-clipper-token$
+- malformed checkboxes
+
+- inconsistent spacing
+
+- unreliable image handling
+
+`keep2nc` solves this by using a **two‑stage conversion pipeline** that preserves Keep’s formatting far more accurately:
+
+1. **HTML to DOCX** 
+   Pandoc’s DOCX writer captures Keep’s structure, inline styles, and embedded images with high fidelity.
+
+2. **DOCX to Markdown** 
+   Pandoc’s DOCX reader is significantly more reliable than its HTML reader, producing clean, predictable Markdown output.
+
+The result is Markdown that closely matches the original Keep note.
+
+## Features
+
+- Uses an intermediate DOCX step to preserve nested lists, bold/italic text, spacing, and inline structures.
+
+- Extracts embedded images, renames them using safe deterministic filenames, places them next to their corresponding `.md` file, and updates all Markdown and HTML image references.
+
+- Converts Keep’s checkbox symbols (`☑` / `☐`) into standard Markdown (`- [x]` / `- [ ]`), removes Keep timestamps and layout metadata, normalizes line endings, and trims trailing whitespace.
+
+- Automatically deletes intermediate `.fixed.html`, `.docx`, and temporary media folders. Removes Markdown files that become empty after cleanup.
+
+- Prints a clear summary of:
+  
+  - notes converted
+  
+  - images extracted
+  
+  - empty notes removed
+
+## Prerequisites
+
+- **Python 3.8+**
+
+- **Pandoc**
+
+## Usage
+
+1. Export your Google Keep data via [Google Takeout](https://takeout.google.com/) (choose **HTML** format).
+
+2. Extract the ZIP file.
+
+3. Run the converter:
+
+bash
+
+```
+python3 keep2nc.py /path/to/Keep/Takeout/Folder /path/to/Output/Notes
 ```
 
-## Convert Google Keep notes to Nextcloud Notes files (markdown)
+### Example output structure
 
-This script:
+Code
 
-- creates a .txt file for each Google Keep note
-- uses the note's timestamp to `touch` each .txt file, so Nexcloud displays them in order
-- converts "list type" notes to Markdown with a list of checked/unchecked items
-- ensures that there is a note title by defaulting to the body's first line, truncated
-
-```sh
-ruby create_nextcloud_notes.rb --input-dir path/to/takeout_json_files --output-dir output_dir
+```
+/path/to/Output/Notes/
+  ├── Travel_Checklist.md
+  ├── Travel_Checklist_img001.jpg
+  ├── Travel_Checklist_img002.png
+  └── Project_Ideas.md
 ```
 
-Note: Usage of theNexcloud official file sync client is recommended to preserve
-files timestamps. From my experience, WebDAV does not preserve timestamps.
+## License
 
-# Contributing
-
-This is a small project that I made for my personal needs,
-so the features and tests are incomplete.
-
-Pull requests welcome!
+This project is licensed under the **GNU General Public License v3.0 (GPLv3)**.
+See the header inside `keep2nc.py` or the included `LICENSE` file for full terms.
